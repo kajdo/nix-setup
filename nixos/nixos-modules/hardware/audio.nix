@@ -46,10 +46,16 @@
         ];
       };
 
-      # Prefer high-quality Bluetooth codecs for better call audio
+      # Bluetooth codecs — mSBC DISABLED 2026-10-19 (A-experiment):
+      # chronic transport collapses under mSBC (5 clusters on 10-15, 4+ on
+      # 10-19, twice escalating to full card-death wedges), while the 10-19
+      # calls that rode the CVSD fallback were clean. With mSBC disabled the
+      # plain headset-head-unit profile itself negotiates CVSD. If collapse
+      # clusters continue on CVSD, the adapter hardware is the culprit
+      # (then: USB dongle). Revert = set back to true.
       "11-bluetooth-codecs" = {
         "monitor.bluez.properties" = {
-          "bluez5.enable-msbc" = true;
+          "bluez5.enable-msbc" = false;
           "bluez5.enable-sbc-xq" = true;
         };
       };

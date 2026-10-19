@@ -447,3 +447,78 @@ sources — dbus-monitor (BlueZ) + `LC_ALL=C pactl subscribe | grep
 restart). The LC_ALL=C matters: German locale prints "auf Karte" and a
 plain `grep 'on card'` never matches (re-discovered the hard way).
 Validated: two pactl profile flips → four card events delivered.
+
+### 2026-10-19 evening: the "no bluetooth device" wedge — mechanism + F9 heal
+
+**Mechanism (from failure clustering):** all post-CVSD transport failures are
+the HFP transport (sep2/fd0) and cluster at **profile-switch moments**
+(26 during call-entry chaos, 0 during the 24-min call, 3 at post-call
+switch-back). On this degraded link the HFP *establishment* is the failure
+moment. After a bad cascade WirePlumber destroys the device object entirely;
+BlueZ stays connected, so no BlueZ add/remove event fires and WirePlumber
+never rebuilds the card → F9 correctly reports "no bluetooth device" while
+the headset is connected (pulsemixer may show it at a different churn
+moment). Cure (proven 3× manually): bluetoothctl disconnect/connect — the
+event WirePlumber needs.
+
+**CVSD verdict (preliminary):** establishment failures continue under CVSD →
+codec not the primary trigger; adapter/link hardware suspicion strengthens.
+Steady-state was flawless (24-min call, zero failures).
+
+**Fix: `heal_missing_card()`** — F9/prep/music no-card paths now check
+BlueZ connectivity and auto-run R4a (~15 s, with notification, logged as
+`mode=r4a-wedge`) instead of giving up. toggle/prep land in call mode
+(F9-from-wedge intent = call); music falls through to A2DP. AUTO already
+routed NO-CARD to R4a.
+
+**Ops lesson:** validation before declaring success must survive the next
+switch moment — staged checks (+4s/+8s) are the minimum, and a link that
+re-rolls establishment can still die after them.
+
+### 2026-10-19 late: moonlight z-case — root cause of the "horrible day", solved
+
+**Controlled experiments** (3× profile cycles per round): clientless 3/3
+clean · Citrix 4/4 clean (cosmetic error spam only) · **moonlight streaming:
+stack HUNG on the first switch** — twice, with two different live-captured
+WirePlumber internals:
+
+    WpSiStandardLink: link failed: 2 of 2 PipeWire links failed to activate
+    WpSiStandardLink: link failed: item deactivated before format was set
+
+moonlight attaches a stream MASS (5 sink-inputs observed). ANY mass re-link
+of those — the switch destroying the sink, or even moving them one-by-one to
+a stable sink (the failed "quiesce" attempt) — trips WirePlumber link races
+and hangs the ENTIRE stack (pactl dead, service restart needed). This
+explains most of the day's catastrophes (13:03, ~15:0x, 15:18–20, 16:35,
+16:46) — NOT the adapter, whose own contribution is only the ~2-failure
+establishment stumble (~1 in 8 switches, self-recovering). The dongle would
+not have fixed any of this. Phone test earlier: headset + RF exonerated.
+
+**v3 (final) — the whole picture after the 17:03 incident:** the "mass of
+5 streams" was a miscount (grep counted property LINES, not blocks) — a
+SINGLE moonlight stream is toxic. Worse: at 17:03 the first F9 ran BEFORE
+moonlight's stream had attached to the BT sink (it was on another sink and
+attached DURING the switch churn → link race at 17:03:40, survived by
+luck), and the refusal at 17:03:50 was then escalated into an R4a attempt
+by enter_call_verified — three design flaws at once. Fixes:
+
+- `bt_stream_mass_guard` detects moonlight on ANY sink (count-irrelevant);
+  a >2 mass of other streams is refused too (belt).
+- rc `$GUARD_RC` (42): a refusal ABORTS the entire chain — no in-place
+  `set_profile` fallback, no R4 escalation, no R4b. Wired through
+  cycle_to_headset, enter_call_verified (3 sites), do_r3, do_r4a, AUTO
+  (2 sites), heal_missing_card, do_music, do_toggle.
+- do_toggle debounce: F9s within 3s are swallowed (17:03:29+30 double-press
+  ping-pong).
+- R4c stays unguarded by design: it only ever runs on an already-dead stack.
+
+End-to-end validated (real script, fake moonlight stream): refusal rc=42,
+profile untouched, stack alive; debounce swallow silent. The escalation
+abort paths are wired but only exercised under a genuinely sick link.
+
+**Operational rule:** F9 while moonlight streams → 🛑 → pause the stream →
+F9 again. (moonlight audio after any stack event: restart the stream; if
+its device died mid-session the app must be killed fully once.)
+
+**Upstream-worthy:** the two WpSiStandardLink race messages above, on
+WirePlumber 0.5.x with 5 rapid re-links, are a bug report away.
