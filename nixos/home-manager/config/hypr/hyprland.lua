@@ -36,6 +36,12 @@ hl.workspace_rule({ workspace = "9", monitor = "eDP-1", persistent = true })
 
 hl.on("hyprland.start", function()
   hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+  -- Raise graphical-session.target: xdg-desktop-portal (the screen-share
+  -- picker in Teams/browsers) has Requisite=graphical-session.target, and the
+  -- plain SDDM `hyprland` session never raises it (hyprwm/Hyprland#9342).
+  -- nixos-fake-graphical-session.target is NixOS' designed-in bridge for
+  -- non-systemd-aware sessions (BindsTo=graphical-session.target).
+  hl.exec_cmd("systemctl --user start nixos-fake-graphical-session.target")
   hl.exec_cmd("waybar")
   hl.exec_cmd("awww-daemon")
   hl.exec_cmd("hypridle")

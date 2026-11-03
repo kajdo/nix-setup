@@ -160,6 +160,10 @@ systemctl --user start xdg-desktop-portal.service
 (The bridge target `BindsTo=graphical-session.target`, which is the
 designed-in way to raise it; it refuses direct manual starts.)
 
+Permanent fix since 2026-10-19: `hyprland.lua` autostart raises the bridge
+target on every `hyprland.start`, so the manual commands above are only
+needed mid-session if a rebuild switch kills the target again.
+
 ## Known transitional caveats
 
 1. **Idle monitor-off ("monitors off after 5 min")** keeps working through the
