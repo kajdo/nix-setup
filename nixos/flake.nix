@@ -8,8 +8,9 @@
         inputs.nixpkgs.follows = "nixpkgs";
       };
       llm-agents.url = "github:numtide/llm-agents.nix";
-      windsurf.url = "github:Exafunction/windsurf.nvim";
-      windsurf.inputs.nixpkgs.follows = "nixpkgs";
+      # NOTE: windsurf.nvim / codeium-lsp disabled (server broken) - re-enable together with the overlay below
+      # windsurf.url = "github:Exafunction/windsurf.nvim";
+      # windsurf.inputs.nixpkgs.follows = "nixpkgs";
     };
 
    outputs = { self, nixpkgs, home-manager, ... } @inputs :
@@ -22,12 +23,13 @@
           inherit system;
 
            modules = [
-             { nixpkgs.overlays = [
-                 (final: prev: {
-                   codeium-lsp = inputs.windsurf.packages.${prev.stdenv.hostPlatform.system}.codeium-lsp;
-                 })
-               ];
-             }
+             # NOTE: disabled together with the windsurf flake input above
+             # { nixpkgs.overlays = [
+             #     (final: prev: {
+             #       codeium-lsp = inputs.windsurf.packages.${prev.stdenv.hostPlatform.system}.codeium-lsp;
+             #     })
+             #   ];
+             # }
             ./configuration.nix
             home-manager.nixosModules.home-manager
             {

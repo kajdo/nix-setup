@@ -64,7 +64,8 @@
     tree-sitter
 
     # Windsurf.nvim language server (auto-patched via flake)
-    codeium-lsp
+    # NOTE: disabled - server broken, flake input + overlay commented out in flake.nix
+    # codeium-lsp
 
     # Development tools
     ripgrep

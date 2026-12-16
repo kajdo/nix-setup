@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Manually wake external displays stuck in standby after hypridle blanking.
+#
+# Symptom: laptop panel wakes, but e.g. the Samsung C27F390 (HDMI) stays off
+# with its LED blinking. Hyprland already reports dpmsStatus=1 at that point,
+# so nothing retries on its own. A targeted DPMS off->on cycle forces a full
+# CRTC re-modeset, which makes the monitor re-sync and wake up.
+#
+# Triggered manually from rofi (run mode lists ~/.local/bin) or a terminal.
+
+woken=""
+
+# Re-modeset every external monitor; the laptop panel (eDP-1) is left alone
+for mon in $(hyprctl monitors all | awk '/^Monitor /{print $2}' | grep -vx eDP-1); do
+    hyprctl dispatch "hl.dsp.dpms({ action = \"off\", monitor = \"$mon\" })" >/dev/null
+    sleep 2
+    hyprctl dispatch "hl.dsp.dpms({ action = \"on\", monitor = \"$mon\" })" >/dev/null
+    woken="$woken $mon"
+done
+
+# dunst feedback so you know it ran (also when nothing was found)
+if [ -n "$woken" ]; then
+    notify-send "Display wake" "re-synced:$woken"
+else
+    notify-send "Display wake" "no external monitors found"
+fi

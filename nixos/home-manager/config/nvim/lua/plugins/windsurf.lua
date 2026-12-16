@@ -1,6 +1,8 @@
 -- ~/.config/nvim/lua/custom/plugins/windsurf.lua
 return {
 	"Exafunction/windsurf.nvim",
+	-- NOTE: temporarily disabled (LSP server broken) - flip to true to re-enable
+	enabled = false,
 	dependencies = {
 		"nvim-lua/plenary.nvim",
 	},

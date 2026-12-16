@@ -32,6 +32,10 @@
   home.file.".local/bin/toggle_touchpad".source = ./../scripts/toggle_touchpad;
   home.file.".local/bin/dwm_autostart_cmd.sh".source = ./../scripts/dwm_autostart_cmd.sh;
 
+  # Manual display wake: recover externals stuck in HDMI standby after idle
+  # (hypridle's dpms-on is not enough for some monitors - see script header)
+  home.file.".local/bin/wake-displays".source = ./../scripts/wake-displays;
+
   # Rofi scripts
   home.file.".local/bin/rofi_bluetooth.sh".source = ./../scripts/rofi_bluetooth.sh;
   home.file.".local/bin/rofi_bluetooth_info.sh".source = ./../scripts/rofi_bluetooth_info.sh;

@@ -38,4 +38,11 @@
     thunar-volman
     thunar-archive-plugin
   ];
+
+  # Archive manager backing Thunar's "Extract here" / "Create archive" actions
+  # (thunar-archive-plugin only ships wrappers for file-roller, engrampa or ark;
+  # file-roller handles zip/tar/7z/rar via libarchive without extra CLI tools)
+  environment.systemPackages = with pkgs; [
+    file-roller
+  ];
 }
