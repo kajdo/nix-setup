@@ -164,6 +164,74 @@ register_a2dp() {
 	return 1
 }
 
+STATE_MAC="$HOME/.local/state/call-prep.mac"
+
+bt_mac() {
+	# MAC of the headset: from the card if present, else the last one we
+	# successfully used (state file, written by remember_mac).
+	local c
+	c="$(bt_card)"
+	if [ -n "$c" ]; then
+		bt_mac_from_card "$c"
+		return
+	fi
+	[ -s "$STATE_MAC" ] && cat "$STATE_MAC"
+}
+
+bt_mac_candidates() {
+	# Paired AUDIO devices, newest first — used only when there is no state
+	# file yet. BlueZ lists oldest first, so reversing puts the most recently
+	# paired device (usually the current headset) first. 2026-12-16: a naive
+	# forward scan picked the CMF Buds and the reconnect failed.
+	LC_ALL=C timeout 5 bluetoothctl devices Paired 2>/dev/null |
+		awk '{print $2}' |
+		awk '{a[NR] = $0} END {for (i = NR; i > 0; i--) print a[i]}' |
+		while read -r mac; do
+			LC_ALL=C timeout 3 bluetoothctl info "$mac" 2>/dev/null |
+				grep -qE 'Icon: audio-(headset|headphones|card)' && echo "$mac"
+		done
+}
+
+device_connected() {
+	LC_ALL=C timeout 3 bluetoothctl info "$1" 2>/dev/null | grep -q 'Connected: yes'
+}
+
+ensure_card() {
+	# Card name, reconnecting the headset first if needed. A power-cycled
+	# headset reconnects to its LAST device (multipoint — usually the phone)
+	# and never pages us: 2026-12-16 a power cycle produced ZERO connection
+	# attempts in the journal, while a PC-initiated `bluetoothctl connect`
+	# brought it up instantly. So initiate — do not tell the user to toggle
+	# the headset power.
+	local card mac i tried=""
+	card="$(bt_card)"
+	[ -n "$card" ] && { echo "$card"; return 0; }
+	notify "🔌 Reconnecting the headset…"
+	for mac in $(bt_mac) $(bt_mac_candidates); do
+		case " $tried " in *" $mac "*) continue ;; esac
+		tried="$tried $mac"
+		timeout 10 bluetoothctl connect "$mac" >/dev/null 2>&1
+		i=0
+		while [ "$i" -lt 12 ]; do
+			card="$(bt_card)"
+			[ -n "$card" ] && { echo "$card"; return 0; }
+			sleep 0.5
+			i=$((i + 1))
+		done
+	done
+	return 1
+}
+
+remember_mac() {
+	# Persist the working headset MAC for the next cold start.
+	local card mac
+	card="$(bt_card)"
+	[ -z "$card" ] && return 0
+	mac="$(bt_mac_from_card "$card")"
+	mkdir -p "$(dirname "$STATE_MAC")"
+	echo "$mac" >"$STATE_MAC"
+}
+
 # ---- preflight -------------------------------------------------------------
 
 preflight() {
@@ -186,12 +254,13 @@ preflight() {
 to_call() {
 	local card pre sw0 sw1
 	preflight call || return 1
-	card="$(bt_card)"
+	card="$(ensure_card)"
 	if [ -z "$card" ]; then
-		notify "$(printf '⚠️ No Bluetooth card found.\nToggle the headset power once, then retry.')"
+		notify "$(printf '⚠️ Headset not reachable.\nPower it on, then press again.')"
 		log call none none 0s
 		return 1
 	fi
+	remember_mac
 	pre="$(active_profile "$card")"
 	case "$pre" in
 		headset-head-unit*)
@@ -237,12 +306,13 @@ to_call() {
 to_music() {
 	local card pre sw0 sw1
 	preflight music || return 1
-	card="$(bt_card)"
+	card="$(ensure_card)"
 	if [ -z "$card" ]; then
-		notify "$(printf '⚠️ No Bluetooth card found.\nToggle the headset power once, then retry.')"
+		notify "$(printf '⚠️ Headset not reachable.\nPower it on, then press again.')"
 		log music none none 0s
 		return 1
 	fi
+	remember_mac
 	pre="$(active_profile "$card")"
 	# Endpoint pre-check (2026-10-19): a2dp missing from the card = post-
 	# restart amnesia — register it ourselves instead of failing the switch.
