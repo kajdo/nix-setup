@@ -17,6 +17,9 @@
 
     # GNU coreutils (system uses toybox; this provides the full GNU set)
     coreutils
+
+    # GNU procps (system uses toybox's limited ps; Gear Lever's AppImage updater needs full ps/pkill)
+    procps
   ];
 
   # bat - cat replacement with syntax highlighting
