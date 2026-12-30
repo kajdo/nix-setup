@@ -9,6 +9,7 @@
     # Terminal tools
     cmatrix
     ncdu
+    rsync # File sync/copy (NixOS ships it via environment.defaultPackages; declared here so it survives upstream default changes)
     stow
     tldr
     tree
